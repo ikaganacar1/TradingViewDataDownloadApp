@@ -13,6 +13,7 @@ from .data_providers.base import BaseDataProvider
 from .data_providers.free_provider import FreeDataProvider
 from .data_providers.paid_provider import PaidDataProvider
 from .data_providers.alphavantage_provider import AlphaVantageProvider
+from .data_providers.twelvedata_provider import TwelveDataProvider
 from .utils.cache import CacheManager
 
 # Initialize app
@@ -43,6 +44,8 @@ cache_manager = CacheManager(settings.REDIS_URL)
 free_provider = FreeDataProvider()
 alphavantage_provider = None
 paid_provider = None
+twelvedata_provider = None
+
 
 if settings.ALPHAVANTAGE_API_KEY:
     alphavantage_provider = AlphaVantageProvider(settings.ALPHAVANTAGE_API_KEY)
@@ -53,6 +56,8 @@ if settings.ALPACA_API_KEY and settings.ALPACA_SECRET_KEY:
         settings.ALPACA_SECRET_KEY
     )
 
+if settings.TWELVEDATA_API_KEY:
+    twelvedata_provider = TwelveDataProvider(settings.TWELVEDATA_API_KEY)
 
 def get_tier(api_key: str) -> Tier:
     """Validate API key and return tier"""
@@ -73,6 +78,14 @@ def get_provider(tier: Tier, provider: str = None) -> BaseDataProvider:
                     detail="Alpha Vantage not configured. Set ALPHAVANTAGE_API_KEY."
                 )
             return alphavantage_provider
+        elif provider == Provider.TWELVEDATA:
+            if not twelvedata_provider:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Twelve Data not configured. Set TWELVEDATA_API_KEY."
+                )
+            return twelvedata_provider
+
         elif provider == Provider.ALPACA:
             if not paid_provider:
                 raise HTTPException(
@@ -432,6 +445,8 @@ async def get_current_tier(api_key: str = Header(..., alias="X-API-KEY")):
         available_providers.append("alphavantage")
     if paid_provider:
         available_providers.append("alpaca")
+    if twelvedata_provider:
+        available_providers.append("twelvedata")
 
     return {
         "tier": tier,
