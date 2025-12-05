@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TradingView Market Data</title>
     <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+    <!-- Flatpickr for date range -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <style>
         * {
             box-sizing: border-box;
@@ -23,6 +27,7 @@
             --accent-hover: #1e53e4;
             --green: #26a69a;
             --red: #ef5350;
+            --orange: #ff9800;
         }
 
         body {
@@ -80,19 +85,19 @@
             border-bottom: 1px solid var(--border-color);
             padding: 12px 24px;
             display: flex;
-            align-items: center;
+            align-items: flex-end;
             gap: 16px;
             flex-wrap: wrap;
         }
 
         .control-group {
             display: flex;
-            align-items: center;
-            gap: 8px;
+            flex-direction: column;
+            gap: 6px;
         }
 
         .control-group label {
-            font-size: 12px;
+            font-size: 11px;
             color: var(--text-secondary);
             text-transform: uppercase;
             letter-spacing: 0.5px;
@@ -113,14 +118,219 @@
             border-color: var(--accent);
         }
 
-        input[type="text"] {
-            width: 160px;
+        /* Search Box - Larger */
+        .search-container {
+            position: relative;
+            flex: 1;
+            max-width: 450px;
+            min-width: 300px;
         }
 
-        input[type="date"] {
-            width: 140px;
-            color-scheme: dark;
+        .search-input {
+            width: 100%;
+            padding: 10px 40px 10px 14px;
+            font-size: 15px;
         }
+
+        .search-icon {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-secondary);
+            pointer-events: none;
+        }
+
+        .search-spinner {
+            animation: spin 1s linear infinite;
+        }
+
+        .search-results {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-top: none;
+            border-radius: 0 0 6px 6px;
+            max-height: 450px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+        }
+
+        .search-results.show {
+            display: block;
+        }
+
+        .search-result-item {
+            padding: 12px 16px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 1px solid var(--border-color);
+            transition: background 0.15s;
+        }
+
+        .search-result-item:last-child {
+            border-bottom: none;
+        }
+
+        .search-result-item:hover {
+            background: var(--bg-secondary);
+        }
+
+        .search-result-item.selected {
+            background: var(--accent);
+            color: white;
+        }
+
+        .search-result-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .search-result-symbol {
+            font-weight: 600;
+            font-size: 15px;
+            margin-bottom: 2px;
+        }
+
+        .search-result-name {
+            font-size: 13px;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .search-result-item:hover .search-result-name,
+        .search-result-item.selected .search-result-name {
+            color: inherit;
+            opacity: 0.8;
+        }
+
+        .search-result-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .search-result-exchange {
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .search-result-type {
+            font-size: 10px;
+            padding: 3px 8px;
+            border-radius: 3px;
+            text-transform: uppercase;
+            font-weight: 600;
+            background: var(--bg-secondary);
+        }
+
+        .search-result-type.stock { background: #2962ff33; color: #2962ff; }
+        .search-result-type.crypto { background: #f7931a33; color: #f7931a; }
+        .search-result-type.etf { background: #26a69a33; color: #26a69a; }
+        .search-result-type.index { background: #9c27b033; color: #9c27b0; }
+        .search-result-type.futures { background: #ff572233; color: #ff5722; }
+
+        .search-no-results {
+            padding: 24px;
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        /* Date Range Picker */
+        .date-range-container {
+            position: relative;
+        }
+
+        .date-range-input {
+            width: 240px;
+            padding: 8px 36px 8px 12px;
+            cursor: pointer;
+        }
+
+        .date-range-icon {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-secondary);
+            pointer-events: none;
+        }
+
+        /* Flatpickr customization */
+        .flatpickr-calendar {
+            background: var(--bg-tertiary) !important;
+            border: 1px solid var(--border-color) !important;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.4) !important;
+        }
+
+        .flatpickr-day {
+            color: var(--text-primary) !important;
+        }
+
+        .flatpickr-day:hover {
+            background: var(--bg-secondary) !important;
+            border-color: var(--border-color) !important;
+        }
+
+        .flatpickr-day.selected,
+        .flatpickr-day.startRange,
+        .flatpickr-day.endRange {
+            background: var(--accent) !important;
+            border-color: var(--accent) !important;
+        }
+
+        .flatpickr-day.inRange {
+            background: rgba(41, 98, 255, 0.3) !important;
+            border-color: transparent !important;
+            box-shadow: none !important;
+        }
+
+        .flatpickr-months .flatpickr-month {
+            background: transparent !important;
+            color: var(--text-primary) !important;
+        }
+
+        .flatpickr-current-month .flatpickr-monthDropdown-months,
+        .flatpickr-current-month input.cur-year {
+            color: var(--text-primary) !important;
+        }
+
+        span.flatpickr-weekday {
+            color: var(--text-secondary) !important;
+        }
+
+        .flatpickr-day.flatpickr-disabled {
+            color: var(--text-secondary) !important;
+            opacity: 0.5;
+        }
+
+        /* Provider Selector */
+        .provider-select {
+            min-width: 180px;
+        }
+
+        .provider-badge {
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+
+        .provider-badge.free { background: rgba(38, 166, 154, 0.2); color: var(--green); }
+        .provider-badge.limited { background: rgba(255, 152, 0, 0.2); color: var(--orange); }
 
         select {
             min-width: 100px;
@@ -132,14 +342,15 @@
             color: white;
             border: none;
             border-radius: 4px;
-            padding: 8px 16px;
+            padding: 10px 20px;
             font-size: 14px;
             font-weight: 500;
             cursor: pointer;
             transition: background 0.2s;
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 8px;
+            height: 38px;
         }
 
         .btn:hover {
@@ -168,7 +379,7 @@
         /* Main Content */
         .main {
             display: flex;
-            height: calc(100vh - 110px);
+            height: calc(100vh - 120px);
         }
 
         /* Chart Container */
@@ -222,6 +433,20 @@
         .price-change.negative {
             background: rgba(239, 83, 80, 0.2);
             color: var(--red);
+        }
+
+        .provider-info {
+            margin-left: auto;
+            font-size: 12px;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .provider-info .provider-name {
+            color: var(--accent);
+            font-weight: 500;
         }
 
         .chart-container {
@@ -372,6 +597,12 @@
         }
 
         /* Responsive */
+        @media (max-width: 1100px) {
+            .sidebar {
+                width: 280px;
+            }
+        }
+
         @media (max-width: 900px) {
             .sidebar {
                 display: none;
@@ -381,6 +612,11 @@
         @media (max-width: 768px) {
             .controls {
                 padding: 12px 16px;
+            }
+
+            .search-container {
+                min-width: 100%;
+                max-width: 100%;
             }
 
             .chart-header {
@@ -409,7 +645,31 @@
     <div class="controls">
         <div class="control-group">
             <label>Symbol</label>
-            <input type="text" id="symbolInput" value="NASDAQ:AAPL" placeholder="EXCHANGE:TICKER">
+            <div class="search-container">
+                <input type="text" id="symbolInput" class="search-input" value="NASDAQ:AAPL" placeholder="Search stocks, crypto, ETFs..." autocomplete="off">
+                <span class="search-icon" id="searchIcon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"/>
+                        <path d="M21 21l-4.35-4.35"/>
+                    </svg>
+                </span>
+                <div class="search-results" id="searchResults"></div>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Date Range</label>
+            <div class="date-range-container">
+                <input type="text" id="dateRange" class="date-range-input" placeholder="Select dates" readonly>
+                <span class="date-range-icon">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                        <line x1="16" y1="2" x2="16" y2="6"/>
+                        <line x1="8" y1="2" x2="8" y2="6"/>
+                        <line x1="3" y1="10" x2="21" y2="10"/>
+                    </svg>
+                </span>
+            </div>
         </div>
 
         <div class="control-group">
@@ -420,13 +680,11 @@
         </div>
 
         <div class="control-group">
-            <label>From</label>
-            <input type="date" id="fromDate">
-        </div>
-
-        <div class="control-group">
-            <label>To</label>
-            <input type="date" id="toDate">
+            <label>Data Provider</label>
+            <select id="providerSelect" class="provider-select">
+                <option value="yfinance">Yahoo Finance (Daily)</option>
+                <option value="alphavantage">Alpha Vantage (Intraday)</option>
+            </select>
         </div>
 
         <div class="control-group">
@@ -456,6 +714,10 @@
                 <div class="price-info">
                     <span class="current-price" id="currentPrice">--</span>
                     <span class="price-change positive" id="priceChange">--</span>
+                </div>
+                <div class="provider-info">
+                    <span>Source:</span>
+                    <span class="provider-name" id="providerName">Yahoo Finance</span>
                 </div>
             </div>
 
@@ -544,21 +806,290 @@
         let volumeSeries = null;
         let currentData = null;
         let rawApiData = null;
+        let dateRangePicker = null;
 
-        // Initialize
+        // Search state
+        let searchTimeout = null;
+        let searchResults = [];
+        let selectedResultIndex = -1;
+
+        // Provider info
+        const providerInfo = {
+            yfinance: { name: 'Yahoo Finance', resolutions: ['1D'] },
+            alphavantage: { name: 'Alpha Vantage', resolutions: ['1m', '5m', '15m', '30m', '1h', '1D', '1W', '1M'] },
+            alpaca: { name: 'Alpaca Markets', resolutions: ['1m', '5m', '15m', '1h', '4h', '1D', '1W', '1M'] }
+        };
+
         document.addEventListener('DOMContentLoaded', async () => {
             initChart();
-            initDates();
-            await updateIntervals();  // Load intervals first
+            initDateRangePicker();
+            initSearch();
+            initProviderSelector();
+            await loadProviders();
             checkApiStatus();
             loadData();
 
-            // Update intervals when API key changes
-            document.getElementById('apiKeySelect').addEventListener('change', () => {
+            // Update intervals when provider changes
+            document.getElementById('providerSelect').addEventListener('change', () => {
                 updateIntervals();
-                loadData();  // Reload data with new tier
+            });
+
+            document.getElementById('apiKeySelect').addEventListener('change', () => {
+                loadProviders();
+                loadData();
             });
         });
+
+        function initDateRangePicker() {
+            const today = new Date();
+            const thirtyDaysAgo = new Date(today);
+            thirtyDaysAgo.setDate(today.getDate() - 30);
+
+            dateRangePicker = flatpickr('#dateRange', {
+                mode: 'range',
+                dateFormat: 'M j, Y',
+                defaultDate: [thirtyDaysAgo, today],
+                maxDate: today,
+                showMonths: 2,
+                animate: true,
+                onChange: function(selectedDates) {
+                    if (selectedDates.length === 2) {
+                        // Auto-load when range is complete
+                        // loadData();
+                    }
+                }
+            });
+        }
+
+        function initProviderSelector() {
+            const providerSelect = document.getElementById('providerSelect');
+            providerSelect.addEventListener('change', updateIntervals);
+        }
+
+        async function loadProviders() {
+            const apiKey = document.getElementById('apiKeySelect').value;
+            const providerSelect = document.getElementById('providerSelect');
+
+            try {
+                const response = await fetch(`${API_BASE}/tier`, {
+                    headers: { 'X-API-KEY': apiKey }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    const availableProviders = data.providers?.available || ['yfinance'];
+
+                    // Update provider dropdown
+                    providerSelect.innerHTML = '';
+
+                    if (availableProviders.includes('yfinance')) {
+                        const opt = document.createElement('option');
+                        opt.value = 'yfinance';
+                        opt.textContent = 'Yahoo Finance (Daily only)';
+                        providerSelect.appendChild(opt);
+                    }
+
+                    if (availableProviders.includes('alphavantage')) {
+                        const opt = document.createElement('option');
+                        opt.value = 'alphavantage';
+                        opt.textContent = 'Alpha Vantage (Intraday)';
+                        providerSelect.appendChild(opt);
+                    }
+
+                    if (availableProviders.includes('alpaca')) {
+                        const opt = document.createElement('option');
+                        opt.value = 'alpaca';
+                        opt.textContent = 'Alpaca (Real-time)';
+                        providerSelect.appendChild(opt);
+                    }
+
+                    // Update tier badge
+                    const badge = document.getElementById('tierBadge');
+                    badge.textContent = data.tier.toUpperCase();
+                    badge.className = `tier-badge tier-${data.tier}`;
+                }
+            } catch (e) {
+                console.error('Failed to load providers:', e);
+            }
+
+            updateIntervals();
+        }
+
+        function updateIntervals() {
+            const provider = document.getElementById('providerSelect').value;
+            const intervalSelect = document.getElementById('intervalSelect');
+            const currentValue = intervalSelect.value;
+
+            const labels = {
+                '1m': '1 Minute', '5m': '5 Minutes', '15m': '15 Minutes',
+                '30m': '30 Minutes', '1h': '1 Hour', '4h': '4 Hours',
+                '1D': '1 Day', '1W': '1 Week', '1M': '1 Month'
+            };
+
+            const resolutions = providerInfo[provider]?.resolutions || ['1D'];
+
+            intervalSelect.innerHTML = '';
+            resolutions.forEach(res => {
+                const option = document.createElement('option');
+                option.value = res;
+                option.textContent = labels[res] || res;
+                if (res === currentValue || (res === '1D' && !resolutions.includes(currentValue))) {
+                    option.selected = true;
+                }
+                intervalSelect.appendChild(option);
+            });
+
+            // Update provider name display
+            document.getElementById('providerName').textContent = providerInfo[provider]?.name || provider;
+        }
+
+        function initSearch() {
+            const input = document.getElementById('symbolInput');
+            const resultsContainer = document.getElementById('searchResults');
+
+            input.addEventListener('input', (e) => {
+                const query = e.target.value.trim();
+                if (searchTimeout) clearTimeout(searchTimeout);
+
+                if (query.length < 1) {
+                    hideSearchResults();
+                    return;
+                }
+
+                searchTimeout = setTimeout(() => searchSymbols(query), 300);
+            });
+
+            input.addEventListener('keydown', (e) => {
+                if (!resultsContainer.classList.contains('show')) {
+                    if (e.key === 'Enter') loadData();
+                    return;
+                }
+
+                switch (e.key) {
+                    case 'ArrowDown':
+                        e.preventDefault();
+                        selectResult(selectedResultIndex + 1);
+                        break;
+                    case 'ArrowUp':
+                        e.preventDefault();
+                        selectResult(selectedResultIndex - 1);
+                        break;
+                    case 'Enter':
+                        e.preventDefault();
+                        if (selectedResultIndex >= 0 && searchResults[selectedResultIndex]) {
+                            selectSymbol(searchResults[selectedResultIndex]);
+                        } else {
+                            hideSearchResults();
+                            loadData();
+                        }
+                        break;
+                    case 'Escape':
+                        hideSearchResults();
+                        break;
+                }
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.search-container')) {
+                    hideSearchResults();
+                }
+            });
+
+            input.addEventListener('focus', () => {
+                if (searchResults.length > 0) showSearchResults();
+            });
+        }
+
+        async function searchSymbols(query) {
+            const apiKey = document.getElementById('apiKeySelect').value;
+            const searchIcon = document.getElementById('searchIcon');
+
+            searchIcon.innerHTML = `
+                <svg class="search-spinner" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 12a9 9 0 11-6.219-8.56"/>
+                </svg>
+            `;
+
+            try {
+                const response = await fetch(`${API_BASE}/search?query=${encodeURIComponent(query)}&limit=15`, {
+                    headers: { 'X-API-KEY': apiKey }
+                });
+
+                if (!response.ok) throw new Error('Search failed');
+
+                searchResults = await response.json();
+                selectedResultIndex = -1;
+                renderSearchResults();
+
+            } catch (e) {
+                console.error('Search error:', e);
+                searchResults = [];
+                renderSearchResults();
+            } finally {
+                searchIcon.innerHTML = `
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"/>
+                        <path d="M21 21l-4.35-4.35"/>
+                    </svg>
+                `;
+            }
+        }
+
+        function renderSearchResults() {
+            const container = document.getElementById('searchResults');
+
+            if (searchResults.length === 0) {
+                container.innerHTML = '<div class="search-no-results">No results found</div>';
+                showSearchResults();
+                return;
+            }
+
+            container.innerHTML = searchResults.map((result, index) => `
+                <div class="search-result-item ${index === selectedResultIndex ? 'selected' : ''}"
+                     data-index="${index}"
+                     onclick="selectSymbol(searchResults[${index}])">
+                    <div class="search-result-info">
+                        <div class="search-result-symbol">${result.symbol}</div>
+                        <div class="search-result-name">${result.name || ''}</div>
+                    </div>
+                    <div class="search-result-meta">
+                        <span class="search-result-exchange">${result.exchange || ''}</span>
+                        <span class="search-result-type ${result.type}">${result.type}</span>
+                    </div>
+                </div>
+            `).join('');
+
+            showSearchResults();
+        }
+
+        function selectResult(index) {
+            if (index < 0) index = searchResults.length - 1;
+            if (index >= searchResults.length) index = 0;
+
+            selectedResultIndex = index;
+
+            document.querySelectorAll('.search-result-item').forEach((item, i) => {
+                item.classList.toggle('selected', i === index);
+            });
+
+            const selected = document.querySelector('.search-result-item.selected');
+            if (selected) selected.scrollIntoView({ block: 'nearest' });
+        }
+
+        function selectSymbol(result) {
+            document.getElementById('symbolInput').value = result.symbol;
+            hideSearchResults();
+            loadData();
+        }
+
+        function showSearchResults() {
+            document.getElementById('searchResults').classList.add('show');
+        }
+
+        function hideSearchResults() {
+            document.getElementById('searchResults').classList.remove('show');
+            selectedResultIndex = -1;
+        }
 
         function initChart() {
             const container = document.getElementById('chart');
@@ -603,7 +1134,6 @@
                 scaleMargins: { top: 0.8, bottom: 0 },
             });
 
-            // Handle resize
             const resizeObserver = new ResizeObserver(() => {
                 chart.applyOptions({
                     width: container.clientWidth,
@@ -612,28 +1142,12 @@
             });
             resizeObserver.observe(container);
 
-            // Crosshair move handler for live stats
             chart.subscribeCrosshairMove((param) => {
                 if (param.time && currentData) {
                     const data = currentData.find(d => d.time === param.time);
-                    if (data) {
-                        updateStatsFromBar(data);
-                    }
+                    if (data) updateStatsFromBar(data);
                 }
             });
-        }
-
-        function initDates() {
-            const today = new Date();
-            const thirtyDaysAgo = new Date(today);
-            thirtyDaysAgo.setDate(today.getDate() - 30);
-
-            document.getElementById('toDate').value = formatDateForInput(today);
-            document.getElementById('fromDate').value = formatDateForInput(thirtyDaysAgo);
-        }
-
-        function formatDateForInput(date) {
-            return date.toISOString().split('T')[0];
         }
 
         async function checkApiStatus() {
@@ -651,76 +1165,30 @@
             }
         }
 
-        async function updateIntervals() {
-            const apiKey = document.getElementById('apiKeySelect').value;
-            const intervalSelect = document.getElementById('intervalSelect');
-            const badge = document.getElementById('tierBadge');
-
-            const labels = {
-                '1m': '1 Minute', '5m': '5 Minutes', '15m': '15 Minutes',
-                '1h': '1 Hour', '4h': '4 Hours', '1D': '1 Day',
-                '1W': '1 Week', '1M': '1 Month'
-            };
-
-            // Default resolutions based on key type
-            const defaultFreeResolutions = ['1D'];
-            const defaultPaidResolutions = ['1m', '5m', '15m', '1h', '4h', '1D', '1W', '1M'];
-
-            function populateIntervals(resolutions, tier) {
-                intervalSelect.innerHTML = '';
-                resolutions.forEach(res => {
-                    const option = document.createElement('option');
-                    option.value = res;
-                    option.textContent = labels[res] || res;
-                    if (res === '1D') option.selected = true;
-                    intervalSelect.appendChild(option);
-                });
-                badge.textContent = tier.toUpperCase();
-                badge.className = `tier-badge tier-${tier}`;
-            }
-
-            try {
-                const response = await fetch(`${API_BASE}/tier`, {
-                    headers: { 'X-API-KEY': apiKey }
-                });
-
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
-                }
-
-                const data = await response.json();
-                populateIntervals(data.limits.supported_resolutions, data.tier);
-            } catch (e) {
-                console.error('Failed to load tier info:', e);
-                // Fallback based on API key name
-                const isFree = apiKey.includes('free');
-                populateIntervals(
-                    isFree ? defaultFreeResolutions : defaultPaidResolutions,
-                    isFree ? 'free' : 'paid'
-                );
-            }
-        }
-
         async function loadData() {
             const symbol = document.getElementById('symbolInput').value.trim();
             const resolution = document.getElementById('intervalSelect').value;
-            const fromDate = document.getElementById('fromDate').value;
-            const toDate = document.getElementById('toDate').value;
+            const provider = document.getElementById('providerSelect').value;
             const apiKey = document.getElementById('apiKeySelect').value;
 
-            if (!symbol || !fromDate || !toDate) {
-                showError('Please fill in all fields');
+            // Get dates from flatpickr
+            const dates = dateRangePicker.selectedDates;
+            if (!symbol || dates.length < 2) {
+                showError('Please select a symbol and date range');
                 return;
             }
+
+            const fromDate = dates[0];
+            const toDate = dates[1];
 
             showLoading(true);
             hideError();
 
             try {
-                const fromTs = Math.floor(new Date(fromDate).getTime() / 1000);
-                const toTs = Math.floor(new Date(toDate + 'T23:59:59').getTime() / 1000);
+                const fromTs = Math.floor(fromDate.getTime() / 1000);
+                const toTs = Math.floor(toDate.getTime() / 1000) + 86399; // End of day
 
-                const url = `${API_BASE}/history?symbol=${encodeURIComponent(symbol)}&resolution=${resolution}&from=${fromTs}&to=${toTs}`;
+                let url = `${API_BASE}/history?symbol=${encodeURIComponent(symbol)}&resolution=${resolution}&from=${fromTs}&to=${toTs}&provider=${provider}`;
 
                 const response = await fetch(url, {
                     headers: { 'X-API-KEY': apiKey }
@@ -739,7 +1207,11 @@
                     return;
                 }
 
-                // Transform data for chart
+                if (data.s === 'error') {
+                    showError(data.errmsg || 'Error fetching data');
+                    return;
+                }
+
                 currentData = data.t.map((time, i) => ({
                     time: time,
                     open: data.o[i],
@@ -749,7 +1221,6 @@
                     volume: data.v[i]
                 }));
 
-                // Update chart
                 candlestickSeries.setData(currentData);
 
                 const volumeData = currentData.map(d => ({
@@ -761,10 +1232,12 @@
 
                 chart.timeScale().fitContent();
 
-                // Update UI
                 updateSymbolInfo(symbol);
                 updateStats(currentData);
                 enableDownloads();
+
+                // Update provider display
+                document.getElementById('providerName').textContent = providerInfo[provider]?.name || provider;
 
             } catch (e) {
                 showError(e.message);
@@ -859,11 +1332,13 @@
             if (!currentData) return;
 
             const symbol = document.getElementById('symbolInput').value.replace(':', '_');
+            const dates = dateRangePicker.selectedDates;
             const json = JSON.stringify({
                 symbol: document.getElementById('symbolInput').value,
                 interval: document.getElementById('intervalSelect').value,
-                from: document.getElementById('fromDate').value,
-                to: document.getElementById('toDate').value,
+                provider: document.getElementById('providerSelect').value,
+                from: dates[0]?.toISOString().split('T')[0],
+                to: dates[1]?.toISOString().split('T')[0],
                 data: currentData
             }, null, 2);
 
@@ -882,11 +1357,10 @@
             URL.revokeObjectURL(url);
         }
 
-        // Keyboard shortcut
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
                 const active = document.activeElement;
-                if (active.tagName === 'INPUT' || active.tagName === 'SELECT') {
+                if (active.tagName === 'INPUT' && active.id !== 'dateRange' || active.tagName === 'SELECT') {
                     loadData();
                 }
             }
