@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TradingView Market Data</title>
+    <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg-primary: #131722;
+            --bg-secondary: #1e222d;
+            --bg-tertiary: #2a2e39;
+            --border-color: #363a45;
+            --text-primary: #d1d4dc;
+            --text-secondary: #787b86;
+            --accent: #2962ff;
+            --accent-hover: #1e53e4;
+            --green: #26a69a;
+            --red: #ef5350;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .logo svg {
+            width: 28px;
+            height: 28px;
+        }
+
+        .api-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--green);
+        }
+
+        .status-dot.offline {
+            background: var(--red);
+        }
+
+        /* Controls Bar */
+        .controls {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .control-group label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        input, select {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            color: var(--text-primary);
+            padding: 8px 12px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--accent);
+        }
+
+        input[type="text"] {
+            width: 160px;
+        }
+
+        input[type="date"] {
+            width: 140px;
+            color-scheme: dark;
+        }
+
+        select {
+            min-width: 100px;
+            cursor: pointer;
+        }
+
+        .btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 8px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn:hover {
+            background: var(--accent-hover);
+        }
+
+        .btn:disabled {
+            background: var(--bg-tertiary);
+            color: var(--text-secondary);
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background: var(--border-color);
+        }
+
+        .spacer {
+            flex: 1;
+        }
+
+        /* Main Content */
+        .main {
+            display: flex;
+            height: calc(100vh - 110px);
+        }
+
+        /* Chart Container */
+        .chart-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .chart-header {
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .symbol-info h2 {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .symbol-info .exchange {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .price-info {
+            display: flex;
+            align-items: baseline;
+            gap: 12px;
+        }
+
+        .current-price {
+            font-size: 28px;
+            font-weight: 600;
+        }
+
+        .price-change {
+            font-size: 14px;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+
+        .price-change.positive {
+            background: rgba(38, 166, 154, 0.2);
+            color: var(--green);
+        }
+
+        .price-change.negative {
+            background: rgba(239, 83, 80, 0.2);
+            color: var(--red);
+        }
+
+        .chart-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #chart {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 320px;
+            background: var(--bg-secondary);
+            border-left: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-header {
+            padding: 16px;
+            border-bottom: 1px solid var(--border-color);
+            font-weight: 600;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1px;
+            background: var(--border-color);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .stat-item {
+            background: var(--bg-secondary);
+            padding: 12px 16px;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            font-size: 15px;
+            font-weight: 500;
+        }
+
+        .download-section {
+            padding: 16px;
+            border-top: 1px solid var(--border-color);
+            margin-top: auto;
+        }
+
+        .download-section h4 {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+        }
+
+        .download-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .download-buttons .btn {
+            flex: 1;
+            justify-content: center;
+        }
+
+        /* Loading State */
+        .loading-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(19, 23, 34, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--border-color);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Error Message */
+        .error-message {
+            background: rgba(239, 83, 80, 0.1);
+            border: 1px solid var(--red);
+            color: var(--red);
+            padding: 12px 16px;
+            border-radius: 4px;
+            margin: 16px 24px;
+            font-size: 14px;
+        }
+
+        /* Tier Badge */
+        .tier-badge {
+            font-size: 11px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .tier-free {
+            background: rgba(255, 152, 0, 0.2);
+            color: #ff9800;
+        }
+
+        .tier-paid {
+            background: rgba(38, 166, 154, 0.2);
+            color: var(--green);
+        }
+
+        /* Attribution */
+        .attribution {
+            padding: 8px 16px;
+            font-size: 11px;
+            color: var(--text-secondary);
+            border-top: 1px solid var(--border-color);
+        }
+
+        .attribution a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .sidebar {
+                display: none;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .controls {
+                padding: 12px 16px;
+            }
+
+            .chart-header {
+                padding: 12px 16px;
+                flex-wrap: wrap;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="logo">
+            <svg viewBox="0 0 36 28" fill="currentColor">
+                <path d="M14 22H7V11H0V4h14v18zM28 22h-8l7.5-18h8L28 22z"/>
+                <path d="M18 22h7V11h7V4H18v18z" fill-opacity="0.5"/>
+            </svg>
+            Market Data
+        </div>
+        <div class="api-status">
+            <span class="status-dot" id="statusDot"></span>
+            <span id="statusText">Connecting...</span>
+            <span class="tier-badge tier-free" id="tierBadge">FREE</span>
+        </div>
+    </header>
+
+    <div class="controls">
+        <div class="control-group">
+            <label>Symbol</label>
+            <input type="text" id="symbolInput" value="NASDAQ:AAPL" placeholder="EXCHANGE:TICKER">
+        </div>
+
+        <div class="control-group">
+            <label>Interval</label>
+            <select id="intervalSelect">
+                <option value="1D" selected>1 Day</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>From</label>
+            <input type="date" id="fromDate">
+        </div>
+
+        <div class="control-group">
+            <label>To</label>
+            <input type="date" id="toDate">
+        </div>
+
+        <div class="control-group">
+            <label>API Key</label>
+            <select id="apiKeySelect">
+                <option value="demo_free_key">Free Demo Key</option>
+                <option value="demo_paid_key">Paid Demo Key</option>
+            </select>
+        </div>
+
+        <button class="btn" id="loadBtn" onclick="loadData()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 4v6h6M23 20v-6h-6"/>
+                <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/>
+            </svg>
+            Load Data
+        </button>
+    </div>
+
+    <main class="main">
+        <section class="chart-section">
+            <div class="chart-header">
+                <div class="symbol-info">
+                    <h2 id="symbolTitle">AAPL</h2>
+                    <span class="exchange" id="exchangeTitle">NASDAQ</span>
+                </div>
+                <div class="price-info">
+                    <span class="current-price" id="currentPrice">--</span>
+                    <span class="price-change positive" id="priceChange">--</span>
+                </div>
+            </div>
+
+            <div id="errorContainer" class="error-message hidden"></div>
+
+            <div class="chart-container">
+                <div id="chart"></div>
+                <div class="loading-overlay hidden" id="loadingOverlay">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+        </section>
+
+        <aside class="sidebar">
+            <div class="sidebar-header">Statistics</div>
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <div class="stat-label">Open</div>
+                    <div class="stat-value" id="statOpen">--</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">High</div>
+                    <div class="stat-value" id="statHigh">--</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Low</div>
+                    <div class="stat-value" id="statLow">--</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Close</div>
+                    <div class="stat-value" id="statClose">--</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Volume</div>
+                    <div class="stat-value" id="statVolume">--</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Bars</div>
+                    <div class="stat-value" id="statBars">--</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Period High</div>
+                    <div class="stat-value" id="statPeriodHigh">--</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Period Low</div>
+                    <div class="stat-value" id="statPeriodLow">--</div>
+                </div>
+            </div>
+
+            <div class="download-section">
+                <h4>Download Data</h4>
+                <div class="download-buttons">
+                    <button class="btn btn-secondary" onclick="downloadCSV()" id="downloadCsvBtn" disabled>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="7 10 12 15 17 10"/>
+                            <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        CSV
+                    </button>
+                    <button class="btn btn-secondary" onclick="downloadJSON()" id="downloadJsonBtn" disabled>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="7 10 12 15 17 10"/>
+                            <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        JSON
+                    </button>
+                </div>
+            </div>
+
+            <div class="attribution">
+                Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>
+            </div>
+        </aside>
+    </main>
+
+    <script>
+        const API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+            ? 'http://localhost:8004'
+            : '/api';
+
+        let chart = null;
+        let candlestickSeries = null;
+        let volumeSeries = null;
+        let currentData = null;
+        let rawApiData = null;
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', async () => {
+            initChart();
+            initDates();
+            await updateIntervals();  // Load intervals first
+            checkApiStatus();
+            loadData();
+
+            // Update intervals when API key changes
+            document.getElementById('apiKeySelect').addEventListener('change', () => {
+                updateIntervals();
+                loadData();  // Reload data with new tier
+            });
+        });
+
+        function initChart() {
+            const container = document.getElementById('chart');
+
+            chart = LightweightCharts.createChart(container, {
+                layout: {
+                    background: { type: 'solid', color: '#131722' },
+                    textColor: '#d1d4dc',
+                },
+                grid: {
+                    vertLines: { color: '#1e222d' },
+                    horzLines: { color: '#1e222d' },
+                },
+                crosshair: {
+                    mode: LightweightCharts.CrosshairMode.Normal,
+                },
+                rightPriceScale: {
+                    borderColor: '#363a45',
+                },
+                timeScale: {
+                    borderColor: '#363a45',
+                    timeVisible: true,
+                },
+            });
+
+            candlestickSeries = chart.addCandlestickSeries({
+                upColor: '#26a69a',
+                downColor: '#ef5350',
+                borderDownColor: '#ef5350',
+                borderUpColor: '#26a69a',
+                wickDownColor: '#ef5350',
+                wickUpColor: '#26a69a',
+            });
+
+            volumeSeries = chart.addHistogramSeries({
+                color: '#26a69a',
+                priceFormat: { type: 'volume' },
+                priceScaleId: '',
+            });
+
+            volumeSeries.priceScale().applyOptions({
+                scaleMargins: { top: 0.8, bottom: 0 },
+            });
+
+            // Handle resize
+            const resizeObserver = new ResizeObserver(() => {
+                chart.applyOptions({
+                    width: container.clientWidth,
+                    height: container.clientHeight,
+                });
+            });
+            resizeObserver.observe(container);
+
+            // Crosshair move handler for live stats
+            chart.subscribeCrosshairMove((param) => {
+                if (param.time && currentData) {
+                    const data = currentData.find(d => d.time === param.time);
+                    if (data) {
+                        updateStatsFromBar(data);
+                    }
+                }
+            });
+        }
+
+        function initDates() {
+            const today = new Date();
+            const thirtyDaysAgo = new Date(today);
+            thirtyDaysAgo.setDate(today.getDate() - 30);
+
+            document.getElementById('toDate').value = formatDateForInput(today);
+            document.getElementById('fromDate').value = formatDateForInput(thirtyDaysAgo);
+        }
+
+        function formatDateForInput(date) {
+            return date.toISOString().split('T')[0];
+        }
+
+        async function checkApiStatus() {
+            try {
+                const response = await fetch(`${API_BASE}/time`);
+                if (response.ok) {
+                    document.getElementById('statusDot').classList.remove('offline');
+                    document.getElementById('statusText').textContent = 'Connected';
+                } else {
+                    throw new Error('API not responding');
+                }
+            } catch (e) {
+                document.getElementById('statusDot').classList.add('offline');
+                document.getElementById('statusText').textContent = 'Disconnected';
+            }
+        }
+
+        async function updateIntervals() {
+            const apiKey = document.getElementById('apiKeySelect').value;
+            const intervalSelect = document.getElementById('intervalSelect');
+            const badge = document.getElementById('tierBadge');
+
+            const labels = {
+                '1m': '1 Minute', '5m': '5 Minutes', '15m': '15 Minutes',
+                '1h': '1 Hour', '4h': '4 Hours', '1D': '1 Day',
+                '1W': '1 Week', '1M': '1 Month'
+            };
+
+            // Default resolutions based on key type
+            const defaultFreeResolutions = ['1D'];
+            const defaultPaidResolutions = ['1m', '5m', '15m', '1h', '4h', '1D', '1W', '1M'];
+
+            function populateIntervals(resolutions, tier) {
+                intervalSelect.innerHTML = '';
+                resolutions.forEach(res => {
+                    const option = document.createElement('option');
+                    option.value = res;
+                    option.textContent = labels[res] || res;
+                    if (res === '1D') option.selected = true;
+                    intervalSelect.appendChild(option);
+                });
+                badge.textContent = tier.toUpperCase();
+                badge.className = `tier-badge tier-${tier}`;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/tier`, {
+                    headers: { 'X-API-KEY': apiKey }
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                const data = await response.json();
+                populateIntervals(data.limits.supported_resolutions, data.tier);
+            } catch (e) {
+                console.error('Failed to load tier info:', e);
+                // Fallback based on API key name
+                const isFree = apiKey.includes('free');
+                populateIntervals(
+                    isFree ? defaultFreeResolutions : defaultPaidResolutions,
+                    isFree ? 'free' : 'paid'
+                );
+            }
+        }
+
+        async function loadData() {
+            const symbol = document.getElementById('symbolInput').value.trim();
+            const resolution = document.getElementById('intervalSelect').value;
+            const fromDate = document.getElementById('fromDate').value;
+            const toDate = document.getElementById('toDate').value;
+            const apiKey = document.getElementById('apiKeySelect').value;
+
+            if (!symbol || !fromDate || !toDate) {
+                showError('Please fill in all fields');
+                return;
+            }
+
+            showLoading(true);
+            hideError();
+
+            try {
+                const fromTs = Math.floor(new Date(fromDate).getTime() / 1000);
+                const toTs = Math.floor(new Date(toDate + 'T23:59:59').getTime() / 1000);
+
+                const url = `${API_BASE}/history?symbol=${encodeURIComponent(symbol)}&resolution=${resolution}&from=${fromTs}&to=${toTs}`;
+
+                const response = await fetch(url, {
+                    headers: { 'X-API-KEY': apiKey }
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.detail || `HTTP ${response.status}`);
+                }
+
+                const data = await response.json();
+                rawApiData = data;
+
+                if (data.s === 'no_data') {
+                    showError('No data available for this symbol and date range');
+                    return;
+                }
+
+                // Transform data for chart
+                currentData = data.t.map((time, i) => ({
+                    time: time,
+                    open: data.o[i],
+                    high: data.h[i],
+                    low: data.l[i],
+                    close: data.c[i],
+                    volume: data.v[i]
+                }));
+
+                // Update chart
+                candlestickSeries.setData(currentData);
+
+                const volumeData = currentData.map(d => ({
+                    time: d.time,
+                    value: d.volume,
+                    color: d.close >= d.open ? 'rgba(38, 166, 154, 0.5)' : 'rgba(239, 83, 80, 0.5)'
+                }));
+                volumeSeries.setData(volumeData);
+
+                chart.timeScale().fitContent();
+
+                // Update UI
+                updateSymbolInfo(symbol);
+                updateStats(currentData);
+                enableDownloads();
+
+            } catch (e) {
+                showError(e.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function updateSymbolInfo(symbol) {
+            const [exchange, ticker] = symbol.includes(':') ? symbol.split(':') : ['', symbol];
+            document.getElementById('symbolTitle').textContent = ticker || symbol;
+            document.getElementById('exchangeTitle').textContent = exchange || '';
+        }
+
+        function updateStats(data) {
+            if (!data || data.length === 0) return;
+
+            const first = data[0];
+            const last = data[data.length - 1];
+            const allHighs = data.map(d => d.high);
+            const allLows = data.map(d => d.low);
+            const totalVolume = data.reduce((sum, d) => sum + d.volume, 0);
+
+            const change = last.close - first.open;
+            const changePercent = ((change / first.open) * 100).toFixed(2);
+
+            document.getElementById('currentPrice').textContent = `$${last.close.toFixed(2)}`;
+
+            const priceChangeEl = document.getElementById('priceChange');
+            priceChangeEl.textContent = `${change >= 0 ? '+' : ''}${change.toFixed(2)} (${changePercent}%)`;
+            priceChangeEl.className = `price-change ${change >= 0 ? 'positive' : 'negative'}`;
+
+            document.getElementById('statOpen').textContent = `$${first.open.toFixed(2)}`;
+            document.getElementById('statHigh').textContent = `$${last.high.toFixed(2)}`;
+            document.getElementById('statLow').textContent = `$${last.low.toFixed(2)}`;
+            document.getElementById('statClose').textContent = `$${last.close.toFixed(2)}`;
+            document.getElementById('statVolume').textContent = formatVolume(totalVolume);
+            document.getElementById('statBars').textContent = data.length;
+            document.getElementById('statPeriodHigh').textContent = `$${Math.max(...allHighs).toFixed(2)}`;
+            document.getElementById('statPeriodLow').textContent = `$${Math.min(...allLows).toFixed(2)}`;
+        }
+
+        function updateStatsFromBar(bar) {
+            document.getElementById('statOpen').textContent = `$${bar.open.toFixed(2)}`;
+            document.getElementById('statHigh').textContent = `$${bar.high.toFixed(2)}`;
+            document.getElementById('statLow').textContent = `$${bar.low.toFixed(2)}`;
+            document.getElementById('statClose').textContent = `$${bar.close.toFixed(2)}`;
+        }
+
+        function formatVolume(vol) {
+            if (vol >= 1e9) return (vol / 1e9).toFixed(2) + 'B';
+            if (vol >= 1e6) return (vol / 1e6).toFixed(2) + 'M';
+            if (vol >= 1e3) return (vol / 1e3).toFixed(2) + 'K';
+            return vol.toString();
+        }
+
+        function showLoading(show) {
+            document.getElementById('loadingOverlay').classList.toggle('hidden', !show);
+            document.getElementById('loadBtn').disabled = show;
+        }
+
+        function showError(message) {
+            const container = document.getElementById('errorContainer');
+            container.textContent = message;
+            container.classList.remove('hidden');
+        }
+
+        function hideError() {
+            document.getElementById('errorContainer').classList.add('hidden');
+        }
+
+        function enableDownloads() {
+            document.getElementById('downloadCsvBtn').disabled = false;
+            document.getElementById('downloadJsonBtn').disabled = false;
+        }
+
+        function downloadCSV() {
+            if (!currentData) return;
+
+            const symbol = document.getElementById('symbolInput').value.replace(':', '_');
+            const headers = ['Date', 'Open', 'High', 'Low', 'Close', 'Volume'];
+            const rows = currentData.map(d => {
+                const date = new Date(d.time * 1000).toISOString().split('T')[0];
+                return [date, d.open, d.high, d.low, d.close, d.volume].join(',');
+            });
+
+            const csv = [headers.join(','), ...rows].join('\n');
+            downloadFile(csv, `${symbol}_data.csv`, 'text/csv');
+        }
+
+        function downloadJSON() {
+            if (!currentData) return;
+
+            const symbol = document.getElementById('symbolInput').value.replace(':', '_');
+            const json = JSON.stringify({
+                symbol: document.getElementById('symbolInput').value,
+                interval: document.getElementById('intervalSelect').value,
+                from: document.getElementById('fromDate').value,
+                to: document.getElementById('toDate').value,
+                data: currentData
+            }, null, 2);
+
+            downloadFile(json, `${symbol}_data.json`, 'application/json');
+        }
+
+        function downloadFile(content, filename, type) {
+            const blob = new Blob([content], { type });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Keyboard shortcut
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+                const active = document.activeElement;
+                if (active.tagName === 'INPUT' || active.tagName === 'SELECT') {
+                    loadData();
+                }
+            }
+        });
+    </script>
+</body>
+</html>

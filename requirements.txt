@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+python-dotenv
+yfinance
+alpaca-py
+pandas
+redis
+slowapi
+python-multipart
+httpx
+pydantic-settings
