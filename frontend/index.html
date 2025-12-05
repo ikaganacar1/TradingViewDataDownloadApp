@@ -817,7 +817,8 @@
         const providerInfo = {
             yfinance: { name: 'Yahoo Finance', resolutions: ['1D'] },
             alphavantage: { name: 'Alpha Vantage', resolutions: ['1m', '5m', '15m', '30m', '1h', '1D', '1W', '1M'] },
-            alpaca: { name: 'Alpaca Markets', resolutions: ['1m', '5m', '15m', '1h', '4h', '1D', '1W', '1M'] }
+            alpaca: { name: 'Alpaca Markets', resolutions: ['1m', '5m', '15m', '1h', '4h', '1D', '1W', '1M'] },
+            twelvedata: { name: 'Twelve Data', resolutions: ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1D', '1W', '1M'] } 
         };
 
         document.addEventListener('DOMContentLoaded', async () => {
@@ -867,53 +868,61 @@
         }
 
         async function loadProviders() {
-            const apiKey = document.getElementById('apiKeySelect').value;
-            const providerSelect = document.getElementById('providerSelect');
+        const apiKey = document.getElementById('apiKeySelect').value;
+        const providerSelect = document.getElementById('providerSelect');
 
-            try {
-                const response = await fetch(`${API_BASE}/tier`, {
-                    headers: { 'X-API-KEY': apiKey }
-                });
+        try {
+            const response = await fetch(`${API_BASE}/tier`, {
+                headers: { 'X-API-KEY': apiKey }
+            });
 
-                if (response.ok) {
-                    const data = await response.json();
-                    const availableProviders = data.providers?.available || ['yfinance'];
+            if (response.ok) {
+                const data = await response.json();
+                const availableProviders = data.providers?.available || ['yfinance'];
 
-                    // Update provider dropdown
-                    providerSelect.innerHTML = '';
+                // Update provider dropdown
+                providerSelect.innerHTML = '';
 
-                    if (availableProviders.includes('yfinance')) {
-                        const opt = document.createElement('option');
-                        opt.value = 'yfinance';
-                        opt.textContent = 'Yahoo Finance (Daily only)';
-                        providerSelect.appendChild(opt);
-                    }
-
-                    if (availableProviders.includes('alphavantage')) {
-                        const opt = document.createElement('option');
-                        opt.value = 'alphavantage';
-                        opt.textContent = 'Alpha Vantage (Intraday)';
-                        providerSelect.appendChild(opt);
-                    }
-
-                    if (availableProviders.includes('alpaca')) {
-                        const opt = document.createElement('option');
-                        opt.value = 'alpaca';
-                        opt.textContent = 'Alpaca (Real-time)';
-                        providerSelect.appendChild(opt);
-                    }
-
-                    // Update tier badge
-                    const badge = document.getElementById('tierBadge');
-                    badge.textContent = data.tier.toUpperCase();
-                    badge.className = `tier-badge tier-${data.tier}`;
+                if (availableProviders.includes('yfinance')) {
+                    const opt = document.createElement('option');
+                    opt.value = 'yfinance';
+                    opt.textContent = 'Yahoo Finance (Daily only)';
+                    providerSelect.appendChild(opt);
                 }
-            } catch (e) {
-                console.error('Failed to load providers:', e);
-            }
 
-            updateIntervals();
+                if (availableProviders.includes('alphavantage')) {
+                    const opt = document.createElement('option');
+                    opt.value = 'alphavantage';
+                    opt.textContent = 'Alpha Vantage (Intraday)';
+                    providerSelect.appendChild(opt);
+                }
+
+                if (availableProviders.includes('alpaca')) {
+                    const opt = document.createElement('option');
+                    opt.value = 'alpaca';
+                    opt.textContent = 'Alpaca (Real-time)';
+                    providerSelect.appendChild(opt);
+                }
+                
+                // [2] ADD THIS BLOCK for Twelve Data
+                if (availableProviders.includes('twelvedata')) { 
+                    const opt = document.createElement('option');
+                    opt.value = 'twelvedata';
+                    opt.textContent = 'Twelve Data (Intraday/Paid)';
+                    providerSelect.appendChild(opt);
+                }
+
+                // Update tier badge
+                const badge = document.getElementById('tierBadge');
+                badge.textContent = data.tier.toUpperCase();
+                badge.className = `tier-badge tier-${data.tier}`;
+            }
+        } catch (e) {
+            console.error('Failed to load providers:', e);
         }
+
+        updateIntervals();
+    }
 
         function updateIntervals() {
             const provider = document.getElementById('providerSelect').value;
